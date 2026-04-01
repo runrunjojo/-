@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    /* --- 基础布局 --- */
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 0; color: #333; display: flex; flex-direction: column; height: 100vh; background-color: #f8f9fa;}
+    .header {
+      background-color: #00529B;
+      color: white;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      flex-shrink: 0;
+    }
+    .header-title-group { display: flex; align-items: center; gap: 15px; }
+    .header-logo { height: 32px; }
+    .header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    .version-tag { font-size: 12px; font-weight: 500; background-color: rgba(255, 255, 255, 0.15); padding: 3px 8px; border-radius: 12px; }
+    
+    .tab-bar { display: flex; background-color: #e9ecef; padding: 0 15px; flex-shrink: 0; }
+    .tab-btn { padding: 12px 18px; font-size: 14px; font-weight: 600; border: none; background-color: transparent; cursor: pointer; color: #495057; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+    .tab-btn.active { color: #00529B; border-bottom-color: #00529B; }
+
+    #main-content { display: flex; flex-grow: 1; gap: 15px; overflow: hidden; padding: 15px; }
+    #tab-content-wrapper { flex-grow: 1; display: flex; flex-direction: column; min-width: 0; }
+    .tab-content { flex-grow: 1; display: none; flex-direction: column; background-color: white; border: 1px solid #ddd; border-radius: 4px; overflow: hidden; }
+    .tab-content.active { display: flex; }
+    #table-wrapper, #display-table-wrapper { flex-grow: 1; display: flex; flex-direction: column; min-width: 0; }
+    #table-container, #display-table-container { flex-grow: 1; overflow: auto; }
+    #display-table-container p { padding: 20px; }
+
+    #sidebar { width: 200px; min-width: 200px; display: flex; flex-direction: column; justify-content: space-between; }
+    #sidebar-top-group { display: flex; flex-direction: column; gap: 15px; }
+    #sidebar fieldset { border: 1px solid #ccc; border-radius: 5px; padding: 10px; background-color: white;}
+    #sidebar legend { font-weight: 600; font-size: 13px; padding: 0 5px; }
+    .sidebar-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .sidebar-row label { font-size: 12px; margin-bottom: -4px; }
+    #sidebar-buttons { display: flex; flex-direction: column; gap: 8px; }
+    #entry-buttons, #display-buttons { display: flex; flex-direction: column; gap: 8px; }
+    #sidebar button {
+      width: 100%; height: 38px; padding: 0; margin: 0;
+      font-size: 13px; border: none; border-radius: 4px; cursor: pointer;
+      display: flex; justify-content: center; align-items: center;
+      box-sizing: border-box; flex-shrink: 0;
+    }
+    button.primary { background-color: #007bff; color: white; }
+    button.secondary { background-color: #6c757d; color: white; }
+    button.info { background-color: #17a2b8; color: white; }
+    button.danger { background-color: #dc3545; color: white; }
+    button.warning { background-color: #ffc107; color: black; }
+    button.edit-btn { background-color: #ffc107; color: black; } 
+    /* 新增：紫色按钮用于外包转移，区分颜色 */
+    button.purple { background-color: #6f42c1; color: white; }
+    button:disabled { background-color: #cccccc; cursor: not-allowed; }
+    #status { font-weight: bold; font-size: 12px; margin-top: 5px; text-align: center; min-height: 18px; }
+    #status.error { color: #dc3545; }
+    #status.success { color: #28a745; }
+
+    /* --- V16.0: 表格样式 (回归 V14.26 的固定像素) --- */
+    table { 
+      width: 100%; 
+      border-collapse: collapse; 
+      font-size: 11px; 
+      table-layout: fixed; 
+    }
+    
+    /* 表头: 统一录入和展示 */
+    thead th { 
+      background-color: #002060; 
+      color: white; 
+      position: sticky; top: 0; z-index: 2; 
+      padding: 5px 6px; 
+      border: 1px solid #002060; 
+    }
+    
+    /* 单元格通用样式 */
+    th, td { 
+      border: 1px solid #d0d0d0; 
+      padding: 0; 
+      text-align: left; 
+      white-space: nowrap; 
+      overflow: hidden; 
+      text-overflow: ellipsis; 
+      color: #000000; /* V16.0: 强制纯黑字体 */
+    }
+    
+    /* 录入表格输入框 */
+    #table-container td input[type="text"] { 
+      width: 100%; height: 100%; border: none; 
+      box-sizing: border-box; background-color: inherit; 
+      padding: 4px 6px; /* 原始自然内边距 */
+      font-size: 11px; 
+      color: #000000; /* 强制纯黑 */
+    }
+    #table-container td input[type="text"]:focus { outline: 2px solid #007bff; position: relative; z-index: 1;}
+
+    /* 展示表格 */
+    #display-table-container table { table-layout: fixed; width: auto; min-width: 100%; } 
+    #display-table-container th { background-color: #6c757d; } 
+    /* V16.0: 强制展示表格的样式与录入表格完全一致 */
+    #display-table-container td { 
+      padding: 4px 6px; 
+      background-color: white;
+      color: #000000 !important; /* 强制纯黑 */
+    }
+    
+    label { font-weight: 600; font-size: 13px; }
+    select { padding: 5px; font-size: 12px; border-radius: 5px; border: 1px solid #ccc; width: 100%; box-sizing: border-box; }
+    
+    /* --- V16.0: 统一列宽 (固定 px，同时应用到 data-table 和 display-table) --- */
+    #data-table th:nth-child(1), #data-table td:nth-child(1),
+    #display-table th:nth-child(1), #display-table td:nth-child(1) { width: 75px; } 
+    
+    #data-table th:nth-child(2), #data-table td:nth-child(2),
+    #display-table th:nth-child(2), #display-table td:nth-child(2) { width: 60px; } 
+    #data-table th:nth-child(3), #data-table td:nth-child(3),
+    #display-table th:nth-child(3), #display-table td:nth-child(3) { width: 60px; } 
+    #data-table th:nth-child(4), #data-table td:nth-child(4),
+    #display-table th:nth-child(4), #display-table td:nth-child(4) { width: 60px; } 
+    #data-table th:nth-child(5), #data-table td:nth-child(5),
+    #display-table th:nth-child(5), #display-table td:nth-child(5) { width: 60px; } 
+    
+    /* CP1-5 (n+6) & 加班人员 */
+    #data-table th:nth-child(n+6), #data-table td:nth-child(n+6),
+    #display-table th:nth-child(n+6), #display-table td:nth-child(n+6) { width: 85px; } 
+    
+    /* 外包人数 (11) */
+    #data-table th:nth-child(11), #data-table td:nth-child(11),
+    #display-table th:nth-child(11), #display-table td:nth-child(11) { width: 95px; } 
+
+    /* 对话框 */
+    .dialog-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 998; display: none; justify-content: center; align-items: center; }
+    .dialog-box { background-color: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); z-index: 999; text-align: center; max-width: 350px;}
+    .dialog-box.large { max-width: 500px; }
+    .dialog-box p { margin: 0 0 15px 0; font-size: 14px; }
+    .dialog-buttons { display: flex; justify-content: center; gap: 10px; }
+    /* 确认列表样式 */
+    .confirm-list { max-height: 200px; overflow-y: auto; text-align: left; background: #f8f9fa; padding: 10px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 15px; font-size: 12px; }
+    .confirm-item { border-bottom: 1px dashed #eee; padding: 4px 0; }
+    
+    .footer { padding: 10px; text-align: center; font-style: italic; color: #6c757d; font-size: 12px; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-title-group">
+      <img class="header-logo" src="https://lh3.googleusercontent.com/u/0/d/1FTJUaCswd03GLUQCKFmyPz0aX3l_xwi5" alt="公司Logo">
+      <h1>黄埔运作人员管理平台</h1>
+    </div>
+    <span class="version-tag">V16.0</span>
+  </div>
+  
+  <div class="tab-bar">
+    <button id="tab-btn-entry" class="tab-btn active" onclick="showTab('entry')">数据录入</button>
+    <button id="tab-btn-display" class="tab-btn" onclick="showTab('display')">数据展示</button>
+  </div>
+  
+  <div id="main-content">
+    <div id="tab-content-wrapper">
+      <div id="tab-content-entry" class="tab-content active">
+        <div id="table-wrapper">
+          <div id="table-container">
+            <p style="padding: 20px;">请先选择一个区域以生成数据表格...</p>
+          </div>
+        </div>
+      </div>
+      <div id="tab-content-display" class="tab-content">
+        <div id="display-table-wrapper">
+          <div id="display-table-container">
+            <p>请选择区域、日期、班组和班别后，点击“查询数据”。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div id="sidebar">
+      <div id="sidebar-top-group">
+        <fieldset>
+          <legend>选择区域</legend>
+          <div class="sidebar-row">
+            <select id="area-select" onchange="fetchDataAndBuildTable()">
+              <option value="">-- 请选择 --</option>
+              <option value="CDC-完成区-OnShift">CDC-完成区-OnShift</option>
+              <option value="CDC-完成区-OffShift">CDC-完成区-OffShift</option>
+              <option value="CDC-制膏区">CDC-制膏区</option>
+              <option value="VI-KM">VI-KM</option>
+              <option value="VI-LAM">VI-LAM</option>
+              <option value="PMM-仓库">PMM-仓库</option>
+            </select>
+          </div>
+        </fieldset>
+
+        <fieldset id="quick-fill-controls">
+          <legend>快捷填充</legend>
+          <div class="sidebar-row">
+            <div><label for="date-select-quick">日期</label><select id="date-select-quick"></select></div>
+            <div><label for="team-select-quick">班组</label><select id="team-select-quick"><option>A</option><option>B</option><option>C</option><option>D</option></select></div>
+            <div><label for="shift-select-quick">班别</label><select id="shift-select-quick"><option>夜</option><option>早</option><option>中</option></select></div>
+          </div>
+        </fieldset>
+      </div>
+      
+      <div id="sidebar-buttons">
+        <div id="entry-buttons">
+          <button id="dateUpdateBtn" class="info" onclick="fillTableColumns()" disabled>日期更新</button>
+          <button id="transferBtn" class="warning" onclick="transferOvertimeData()" disabled>加班转移</button>
+          <!-- 新增的外包转移按钮 -->
+          <button id="outsourceBtn" class="purple" onclick="prepareOutsourceTransfer()" disabled>外包转移</button>
+          
+          <button id="submitBtn" class="primary" onclick="submitData()" disabled>提交数据</button>
+          <button id="clearBtn" class="secondary" onclick="showClearConfirm()" disabled>清空表格</button>
+          <button id="editBtn" class="edit-btn" onclick="showEditConfirm()" disabled>申请修改</button>
+        </div>
+        <div id="display-buttons" style="display: none;">
+          <button id="queryBtn" class="primary" onclick="queryData()" disabled>查询数据</button>
+        </div>
+        <div id="status"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">Copyright© 2025 Huangpu All Rights Reserved.</div>
+
+  <!-- 对话框区域 -->
+  <div id="numeric-validation-dialog" class="dialog-overlay"><div class="dialog-box"><p>“外包人数(数字)”列只能填写数字。<br>请修正。</p><div class="dialog-buttons"><button class="primary" onclick="hideNumericValidationError()">好的</button></div></div></div>
+  <div id="missing-team-dialog" class="dialog-overlay"><div class="dialog-box"><p style="color: #dc3545; font-weight: bold;">错误提示</p><p>还未录入当班班组（A、B、C、D）信息。<br>请先点击“日期更新”或手动填写班组。</p><div class="dialog-buttons"><button class="primary" onclick="hideMissingTeamError()">好的</button></div></div></div>
+  <div id="orange-warning-dialog" class="dialog-overlay"><div class="dialog-box"><p style="color: orange; font-weight: bold; font-size: 16px;">警告</p><p>检测到 CP1-5 列中存在非本班组人员（橙色标记）。<br>这些人员通常应位于加班列。</p><p style="font-size: 12px; color: #666;">是否确认提交？</p><div class="dialog-buttons"><button class="secondary" onclick="hideOrangeWarningDialog()">返回修改</button><button class="primary" onclick="confirmOrangeSubmission()">确认提交</button></div></div></div>
+  <div id="invalid-personnel-dialog" class="dialog-overlay"><div class="dialog-box"><p>表格中存在标红的无效人员姓名。<br>请修正后再提交。</p><div class="dialog-buttons"><button class="primary" onclick="hideInvalidPersonnelError()">好的</button></div></div></div>
+  <div id="clear-confirm-dialog" class="dialog-overlay"><div class="dialog-box"><p>您确定要清空表格并重置选择吗？</p><div class="dialog-buttons"><button class="secondary" onclick="hideClearConfirm()">否</button><button class="danger" onclick="performClearTable()">是</button></div></div></div>
+  <div id="edit-confirm-dialog" class="dialog-overlay"><div class="dialog-box"><p>是否确认提交修改申请？<br><small>提交将邮件通知主管。完成后请再次录入正确数据。</small><div class="dialog-buttons"><button class="secondary" onclick="hideEditConfirm()">否</button><button class="primary" onclick="performEditRequest()">是</button></div></div></div>
+
+  <!-- 新增：外包转移确认弹窗 -->
+  <div id="outsource-confirm-dialog" class="dialog-overlay">
+    <div class="dialog-box large">
+      <p style="font-weight: bold;">确认执行外包转移？</p>
+      <p style="font-size: 12px;">以下人员将被移除，并计入对应行的“外包人数”：</p>
+      <div id="outsource-confirm-list" class="confirm-list">
+        <!-- 动态生成列表 -->
+      </div>
+      <div class="dialog-buttons">
+        <button class="secondary" onclick="hideOutsourceConfirm()">取消</button>
+        <button class="primary" onclick="performOutsourceTransfer()">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TABLE_HEADERS = ["日期", "班组", "班别", "类别", "线号", "CP1", "CP2", "CP3", "CP4", "CP5", "外包人数(数字)", "加班人员1", "加班人员2", "加班人员3", "加班人员4"];
+    let validPersonnelMap = {}; 
+    let outsourceTransferPlan = []; // 存储外包转移计划
+    document.addEventListener('DOMContentLoaded', () => { populateDateSelector(); fetchPersonnelList(); });
+
+    function showTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      document.getElementById(`tab-btn-${tabName}`).classList.add('active');
+      document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+      document.getElementById(`tab-content-${tabName}`).classList.add('active');
+      if (tabName === 'entry') {
+        document.getElementById('entry-buttons').style.display = 'flex'; 
+        document.getElementById('display-buttons').style.display = 'none';
+        document.getElementById('quick-fill-controls').querySelector('legend').textContent = '快捷填充';
+      } else {
+        document.getElementById('entry-buttons').style.display = 'none';
+        document.getElementById('display-buttons').style.display = 'flex'; 
+        document.getElementById('quick-fill-controls').querySelector('legend').textContent = '查询';
+      }
+      document.getElementById('status').textContent = '';
+    }
+
+    function fetchPersonnelList() {
+      if (typeof google !== 'undefined' && google.script) {
+        google.script.run.withSuccessHandler(map => { validPersonnelMap = map; }).withFailureHandler(onFailure).getPersonnelList();
+      } else {
+        validPersonnelMap = {"张三": "A", "李四": "B", "王五": "C", "赵六": "D"};
+      }
+    }
+
+    // 强制中国时区
+    function getChinaDateStr(offsetDays) {
+      const now = Date.now();
+      const targetTime = now + (offsetDays * 24 * 60 * 60 * 1000);
+      const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' });
+      return formatter.format(new Date(targetTime));
+    }
+
+    function populateDateSelector() {
+      const dateSelect = document.getElementById('date-select-quick');
+      const todayStr = getChinaDateStr(0);
+      const yesterdayStr = getChinaDateStr(-1);
+      const tomorrowStr = getChinaDateStr(1);
+      dateSelect.innerHTML = `<option value="${yesterdayStr}">昨天 (${yesterdayStr})</option><option value="${todayStr}" selected>今天 (${todayStr})</option><option value="${tomorrowStr}">明天 (${tomorrowStr})</option>`;
+    }
+
+    function fetchDataAndBuildTable() { 
+      const selectedArea = document.getElementById('area-select').value; 
+      document.getElementById('table-container').innerHTML = '<p style="padding: 20px;">请先选择一个区域以生成数据表格...</p>';
+      document.getElementById('display-table-container').innerHTML = '<p>请选择区域、日期、班组和班别后，点击“查询数据”。</p>';
+      if (!selectedArea) { setAllButtonsDisabled(true, true); return; } 
+      document.getElementById('queryBtn').disabled = false;
+      document.getElementById('table-container').innerHTML = '<p style="padding: 20px;">正在加载预设数据和格式...</p>'; 
+      setAllButtonsDisabled(true, true);
+      if (typeof google !== 'undefined' && google.script) {
+        google.script.run.withSuccessHandler(buildTable).withFailureHandler(onFailure).getPrefillDataByArea(selectedArea); 
+      } else {
+        setTimeout(() => buildTable([{ cells: Array(15).fill({ value: '', color: '#ffffff' }) }]), 500);
+      }
+    }
+    
+    function buildTable(styledData) { 
+      const tableContainer = document.getElementById('table-container'); 
+      if (!styledData || typeof styledData === 'string' || styledData.length === 0) { 
+        tableContainer.innerHTML = `<p style="padding: 20px;">区域 "${document.getElementById('area-select').value}" 下没有找到数据行。</p>`; 
+        if(typeof styledData === 'string') onFailure({ message: styledData });
+        setAllButtonsDisabled(true, true);
+        return; 
+      } 
+      let tableHTML = '<table id="data-table"><thead><tr>'; 
+      const specialHeaders = ["加班人员1", "加班人员2", "加班人员3", "加班人员4"];
+      const outsourceHeader = "外包人数(数字)";
+      TABLE_HEADERS.forEach(header => { 
+        if (specialHeaders.includes(header)) { tableHTML += `<th style="background-color: #5bc0de; border-color: #5bc0de;">${header}</th>`; }
+        else if (header === outsourceHeader) { tableHTML += `<th style="background-color: #f0ad4e; border-color: #f0ad4e;">${header}</th>`; }
+        else { tableHTML += `<th>${header}</th>`; }
+      }); 
+      tableHTML += '</tr></thead><tbody>'; 
+      styledData.forEach((rowData, rowIndex) => { 
+        tableHTML += `<tr>`; 
+        rowData.cells.forEach((cellObject, colIndex) => { 
+          let inputStyle = ''; 
+          if (cellObject.fontWeight === 'bold') { inputStyle = 'style="font-weight: bold;"'; }
+          let eventHandlers = '';
+          if (colIndex === 10) { eventHandlers = 'oninput="validateNumericInput(event)"'; }
+          else if ((colIndex >= 5 && colIndex <= 9) || (colIndex >= 11 && colIndex <= 14)) { eventHandlers = 'oninput="validatePersonnelCell(event)"'; }
+          tableHTML += `<td style="background-color: ${cellObject.color};">`; 
+          tableHTML += `<input type="text" id="cell-${rowIndex}-${colIndex}" value="${cellObject.value || ''}" ${inputStyle} ${eventHandlers}></td>`; 
+        }); 
+        tableHTML += '</tr>'; 
+      }); 
+      tableHTML += '</tbody></table>'; 
+      tableContainer.innerHTML = tableHTML; 
+      document.querySelectorAll('#data-table input').forEach(input => {
+        const colIndex = parseInt(input.id.split('-')[2], 10);
+        if ((colIndex >= 5 && colIndex <= 9) || (colIndex >= 11 && colIndex <= 14)) { validateAndStyleCell(input); }
+      });
+      document.getElementById('data-table').addEventListener('paste', handlePaste); 
+      setAllButtonsDisabled(false, true);
+      document.getElementById('status').textContent = '已加载 ' + styledData.length + ' 行数据';
+      document.getElementById('status').className = 'success';
+    }
+    
+    function onFailure(error) { 
+      const statusDiv = document.getElementById('status'); statusDiv.className = 'error'; 
+      statusDiv.textContent = '服务器处理失败: ' + (error ? error.message : '未知错误'); 
+      setAllButtonsDisabled(false, false);
+    }
+    
+    function handlePaste(event) { 
+      event.preventDefault(); 
+      const pasteData = (event.clipboardData || window.clipboardData).getData('text'); 
+      const pastedRows = pasteData.trim().split('\n').map(row => row.split('\t')); 
+      const startElement = event.target; 
+      if (startElement.tagName !== 'INPUT') return; 
+      const startId = startElement.id.split('-'); 
+      const startRow = parseInt(startId[1], 10); 
+      const startCol = parseInt(startId[2], 10); 
+      pastedRows.forEach((rowData, rowIndex) => { 
+        rowData.forEach((cellData, colIndex) => { 
+          const targetRow = startRow + rowIndex; 
+          const targetCol = startCol + colIndex; 
+          const targetInput = document.getElementById(`cell-${targetRow}-${targetCol}`); 
+          if (targetInput) { 
+            let finalCellData = cellData;
+            if ((targetCol >= 5 && targetCol <= 9) || (targetCol >= 11 && targetCol <= 14)) {
+              finalCellData = typeof cellData === 'string' ? cellData.replace(/[A\dN\/]/g, '').trim() : cellData;
+            } else if (targetCol === 10) {
+              finalCellData = typeof cellData === 'string' ? cellData.replace(/\D/g, '').trim() : cellData;
+            }
+            targetInput.value = finalCellData;
+            if ((targetCol >= 5 && targetCol <= 9) || (targetCol >= 11 && targetCol <= 14)) { validateAndStyleCell(targetInput); } 
+            else if (targetCol === 10) { validateNumericInput({ target: targetInput }); }
+          } 
+        }); 
+      }); 
+    }
+
+    function fillTableColumns() {
+      const dateVal = document.getElementById('date-select-quick').value;
+      const teamVal = document.getElementById('team-select-quick').value;
+      const shiftVal = document.getElementById('shift-select-quick').value;
+      const tableRows = document.querySelectorAll('#data-table tbody tr');
+      if (tableRows.length === 0) { document.getElementById('status').className = 'error'; document.getElementById('status').textContent = '没有数据行可供更新。'; return; }
+      tableRows.forEach(row => {
+        const inputs = row.querySelectorAll('input');
+        if (inputs.length >= 3) { inputs[0].value = dateVal; inputs[1].value = teamVal; inputs[2].value = shiftVal; }
+        const personnelInputs = row.querySelectorAll('input');
+        personnelInputs.forEach((input, index) => {
+           if ((index >= 5 && index <= 9) || (index >= 11 && index <= 14)) { validateAndStyleCell(input); }
+        });
+      });
+      document.getElementById('status').className = 'success'; document.getElementById('status').textContent = '前三列已全部更新！';
+    }
+    
+    function transferOvertimeData() {
+      const tableRows = document.querySelectorAll('#data-table tbody tr');
+      let transferCount = 0;
+      tableRows.forEach(row => {
+        const inputs = row.querySelectorAll('input');
+        const cpIndices = [5, 6, 7, 8, 9];
+        const overtimeIndices = [11, 12, 13, 14];
+        cpIndices.forEach(cpIdx => {
+          const cpInput = inputs[cpIdx];
+          if (cpInput && cpInput.style.color === 'orange') {
+            const nameToTransfer = cpInput.value;
+            let transferred = false;
+            for (let otIdx of overtimeIndices) {
+              const otInput = inputs[otIdx];
+              if (otInput && otInput.value === '') {
+                otInput.value = nameToTransfer;
+                cpInput.value = ''; 
+                validateAndStyleCell(cpInput);
+                validateAndStyleCell(otInput);
+                transferred = true;
+                transferCount++;
+                break; 
+              }
+            }
+          }
+        });
+      });
+      const statusDiv = document.getElementById('status');
+      if (transferCount > 0) { statusDiv.className = 'success'; statusDiv.textContent = `成功转移了 ${transferCount} 人到加班列。`; } 
+      else { statusDiv.textContent = '没有发现需要转移的橙色人员，或加班列已满。'; }
+    }
+
+    // --- 新增：外包转移相关逻辑 ---
+    function prepareOutsourceTransfer() {
+      const tableRows = document.querySelectorAll('#data-table tbody tr');
+      outsourceTransferPlan = []; // 重置计划
+      
+      tableRows.forEach((row, rowIndex) => {
+        const inputs = row.querySelectorAll('input');
+        const checkIndices = [5, 6, 7, 8, 9, 11, 12, 13, 14]; // CP1-5 和 加班1-4
+        
+        checkIndices.forEach(colIndex => {
+          const input = inputs[colIndex];
+          if (!input) return;
+          const val = input.value.trim();
+          if (!val) return;
+          
+          // 判断是否为外包：
+          // 1. 显式关键字 TSS-N29 或 HCD
+          // 2. 不在人员名单中的未知姓名
+          const isExplicitOutsource = (val === 'TSS-N29' || val === 'HCD');
+          const isUnknownPerson = !validPersonnelMap.hasOwnProperty(val);
+          
+          if (isExplicitOutsource || isUnknownPerson) {
+            outsourceTransferPlan.push({
+              rowIdx: rowIndex,
+              colIdx: colIndex,
+              name: val,
+              lineInfo: inputs[4].value // 线号
+            });
+          }
+        });
+      });
+      
+      if (outsourceTransferPlan.length === 0) {
+        document.getElementById('status').textContent = '未发现可转移的外包人员（TSS-N29, HCD 或 未知人员）。';
+        return;
+      }
+      
+      // 构建弹窗内容
+      const listContainer = document.getElementById('outsource-confirm-list');
+      listContainer.innerHTML = '';
+      outsourceTransferPlan.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'confirm-item';
+        div.textContent = `行${item.rowIdx + 1} (${item.lineInfo}): ${item.name} -> 外包+1`;
+        listContainer.appendChild(div);
+      });
+      
+      document.getElementById('outsource-confirm-dialog').style.display = 'flex';
+    }
+    
+    function hideOutsourceConfirm() {
+      document.getElementById('outsource-confirm-dialog').style.display = 'none';
+    }
+    
+    function performOutsourceTransfer() {
+      const rows = document.querySelectorAll('#data-table tbody tr');
+      let countProcessed = 0;
+      
+      // 按行分组处理，避免多次读取同一行的外包数
+      // 1. 先统计每行需要增加的外包数
+      const rowAdditions = {}; // { rowIdx: count }
+      
+      outsourceTransferPlan.forEach(item => {
+        if (!rowAdditions[item.rowIdx]) rowAdditions[item.rowIdx] = 0;
+        rowAdditions[item.rowIdx]++;
+        
+        // 2. 清空原单元格
+        const input = rows[item.rowIdx].querySelectorAll('input')[item.colIdx];
+        if (input) {
+          input.value = '';
+          validateAndStyleCell(input); // 重置样式
+        }
+        countProcessed++;
+      });
+      
+      // 3. 更新外包人数列 (Index 10)
+      for (const rowIdx in rowAdditions) {
+        const addedCount = rowAdditions[rowIdx];
+        const outsourceInput = rows[rowIdx].querySelectorAll('input')[10]; // 外包人数列
+        if (outsourceInput) {
+          const currentVal = parseInt(outsourceInput.value, 10) || 0;
+          outsourceInput.value = currentVal + addedCount;
+        }
+      }
+      
+      hideOutsourceConfirm();
+      const statusDiv = document.getElementById('status');
+      statusDiv.className = 'success';
+      statusDiv.textContent = `成功转移了 ${countProcessed} 个外包人员。`;
+    }
+    // ----------------------------
+
+    function showClearConfirm() { document.getElementById('clear-confirm-dialog').style.display = 'flex'; }
+    function hideClearConfirm() { document.getElementById('clear-confirm-dialog').style.display = 'none'; }
+    function performClearTable() {
+      document.getElementById('table-container').innerHTML = '<p style="padding: 20px;">表格已清空。请重新选择一个区域来加载数据。</p>';
+      document.getElementById('area-select').value = '';
+      setAllButtonsDisabled(true, true);
+      document.getElementById('status').textContent = '';
+      hideClearConfirm();
+    }
+    function showEditConfirm() { document.getElementById('edit-confirm-dialog').style.display = 'flex'; }
+    function hideEditConfirm() { document.getElementById('edit-confirm-dialog').style.display = 'none'; }
+    function performEditRequest() {
+      const statusDiv = document.getElementById('status'); statusDiv.className = ''; statusDiv.textContent = '正在发送申请邮件...';
+      const area = document.getElementById('area-select').value;
+      const firstRowInputs = document.querySelectorAll('#data-table tbody tr:first-child input');
+      if (firstRowInputs.length < 3) { onFailure({ message: "无法从表格中提取信息。" }); hideEditConfirm(); return; }
+      const payload = { area: area, date: firstRowInputs[0].value, team: firstRowInputs[1].value, shift: firstRowInputs[2].value };
+      if (typeof google !== 'undefined' && google.script) {
+        google.script.run.withSuccessHandler(onEditSuccess).withFailureHandler(onFailure).sendEditRequestEmail(payload);
+      } else { setTimeout(() => onEditSuccess('修改申请邮件已发送 (模拟)。'), 500); }
+      hideEditConfirm();
+    }
+    function onEditSuccess(message) { const statusDiv = document.getElementById('status'); statusDiv.className = 'success'; statusDiv.textContent = message; }
+    
+    function setAllButtonsDisabled(disabled, disableEdit) {
+      document.getElementById('submitBtn').disabled = disabled;
+      document.getElementById('clearBtn').disabled = disabled;
+      document.getElementById('dateUpdateBtn').disabled = disabled;
+      document.getElementById('transferBtn').disabled = disabled;
+      document.getElementById('outsourceBtn').disabled = disabled; // 新增：禁用/启用外包按钮
+      document.getElementById('queryBtn').disabled = disabled;
+      if (disableEdit) { document.getElementById('editBtn').disabled = true; } 
+      else {
+        const areaSelected = !!document.getElementById('area-select').value;
+        document.getElementById('editBtn').disabled = disabled || !areaSelected;
+        document.getElementById('queryBtn').disabled = disabled || !areaSelected;
+      }
+    }
+    
+    function submitData(force = false) { 
+      const invalidInputs = document.querySelectorAll('#data-table tbody input[style*="color: red"]');
+      if (invalidInputs.length > 0) { showInvalidPersonnelError(); return; }
+      if (!force) {
+        const rows = document.querySelectorAll('#data-table tbody tr');
+        let hasOrangeInCP = false;
+        for (let row of rows) {
+            const inputs = row.querySelectorAll('input');
+            for (let i = 5; i <= 9; i++) {
+                const input = inputs[i];
+                if (input && input.style.color === 'orange' && input.value.trim() !== '') { hasOrangeInCP = true; break; }
+            }
+            if (hasOrangeInCP) break;
+        }
+        if (hasOrangeInCP) { showOrangeWarningDialog(); return; }
+      }
+      setAllButtonsDisabled(true, true);
+      document.getElementById('submitBtn').textContent = '正在提交...'; 
+      const tableRows = document.querySelectorAll('#data-table tbody tr'); 
+      const dataForSubmission = []; const colorsForSubmission = [];
+      tableRows.forEach(tr => { 
+        const rowData = []; const rowColors = [];
+        tr.querySelectorAll('td').forEach(td => {
+          const input = td.querySelector('input');
+          if (input) { rowData.push(input.value.trim()); rowColors.push(td.style.backgroundColor || '#ffffff'); }
+        }); 
+        if (rowData.some(cell => cell !== '')) { dataForSubmission.push(rowData); colorsForSubmission.push(rowColors); }
+      }); 
+      const submissionPayload = { area: document.getElementById('area-select').value, headers: TABLE_HEADERS, data: dataForSubmission, colors: colorsForSubmission }; 
+      if (typeof google !== 'undefined' && google.script) {
+        google.script.run.withSuccessHandler(onSubmitSuccess).withFailureHandler(onFailure).submitData(submissionPayload); 
+      } else { setTimeout(() => onSubmitSuccess('成功！' + dataForSubmission.length + ' 行数据已成功提交 (模拟)。'), 500); }
+    }
+    
+    function onSubmitSuccess(message) { 
+      const statusDiv = document.getElementById('status'); statusDiv.textContent = message; 
+      statusDiv.className = message.startsWith('错误') || message.includes('失败') ? 'error' : 'success'; 
+      document.getElementById('submitBtn').textContent = '提交数据'; 
+      setAllButtonsDisabled(false, false);
+      if (statusDiv.className === 'success' && !message.includes('提醒邮件')) { performClearTable(); document.getElementById('status').textContent = message; }
+    }
+
+    function queryData() {
+      const area = document.getElementById('area-select').value;
+      if (!area) { onFailure({ message: "请先选择一个区域。" }); return; }
+      const queryPayload = { area: area, date: document.getElementById('date-select-quick').value, team: document.getElementById('team-select-quick').value, shift: document.getElementById('shift-select-quick').value };
+      setAllButtonsDisabled(true, true);
+      const statusDiv = document.getElementById('status'); statusDiv.className = ''; statusDiv.textContent = '正在查询历史数据...';
+      document.getElementById('display-table-container').innerHTML = '<p>正在查询...</p>';
+      if (typeof google !== 'undefined' && google.script) {
+        google.script.run.withSuccessHandler(onQuerySuccess).withFailureHandler(onFailure).getHistoricalData(queryPayload);
+      } else { setTimeout(() => onQuerySuccess({headers: TABLE_HEADERS, data: []}), 1000); }
+    }
+
+    function onQuerySuccess(result) {
+      try {
+        setAllButtonsDisabled(false, false);
+        if (!result || !result.headers || !result.data) { onFailure({ message: "后端返回了无效的空数据 (null)。请联系管理员。" }); return; }
+        const { headers, data, colors } = result;
+        const container = document.getElementById('display-table-container');
+        if (data.length === 0) { container.innerHTML = '<p>未找到与条件匹配的历史数据。</p>'; document.getElementById('status').textContent = '查询完成，未找到数据。'; return; }
+        
+        // V16.0: 统一表头颜色 + 动态渲染背景色 + 强制黑色文字
+        let tableHTML = '<table id="display-table"><thead><tr>';
+        const specialHeaders = ["加班人员1", "加班人员2", "加班人员3", "加班人员4"];
+        const outsourceHeader = "外包人数(数字)";
+        
+        headers.forEach(header => { 
+          if (specialHeaders.includes(header)) { tableHTML += `<th style="background-color: #5bc0de; border-color: #5bc0de;">${header}</th>`; }
+          else if (header === outsourceHeader) { tableHTML += `<th style="background-color: #f0ad4e; border-color: #f0ad4e;">${header}</th>`; }
+          else { tableHTML += `<th>${header}</th>`; }
+        });
+        tableHTML += '</tr></thead><tbody>';
+        const dateColumnIndex = headers.indexOf("日期"); 
+        data.forEach((row, rowIndex) => {
+          tableHTML += '<tr>';
+          row.forEach((cell, index) => {
+            let cellValue = cell; 
+            if (index === dateColumnIndex && cellValue instanceof Date) { try { cellValue = new Date(cell).toISOString().split('T')[0]; } catch (e) { } }
+            const cellColor = (colors && colors[rowIndex] && colors[rowIndex][index]) ? colors[rowIndex][index] : '#ffffff';
+            // 核心修复: 强制黑色字体
+            tableHTML += `<td style="background-color: ${cellColor}; color: #000000;">${cellValue || ''}</td>`;
+          });
+          tableHTML += '</tr>';
+        });
+        tableHTML += '</tbody></table>';
+        container.innerHTML = tableHTML;
+        document.getElementById('status').textContent = `查询成功！共找到 ${data.length} 条记录。`;
+      } catch (e) { console.error("Error in onQuerySuccess:", e); onFailure({ message: '前端显示数据时出错: ' + e.message }); }
+    }
+
+    function showNumericValidationError() { document.getElementById('numeric-validation-dialog').style.display = 'flex'; }
+    function hideNumericValidationError() { document.getElementById('numeric-validation-dialog').style.display = 'none'; }
+    function showInvalidPersonnelError() { document.getElementById('invalid-personnel-dialog').style.display = 'flex'; }
+    function hideInvalidPersonnelError() { document.getElementById('invalid-personnel-dialog').style.display = 'none'; }
+    function showMissingTeamError() { document.getElementById('missing-team-dialog').style.display = 'flex'; }
+    function hideMissingTeamError() { document.getElementById('missing-team-dialog').style.display = 'none'; }
+    function showOrangeWarningDialog() { document.getElementById('orange-warning-dialog').style.display = 'flex'; }
+    function hideOrangeWarningDialog() { document.getElementById('orange-warning-dialog').style.display = 'none'; }
+    function confirmOrangeSubmission() { hideOrangeWarningDialog(); submitData(true); }
+
+    function validateNumericInput(event) {
+      const input = event.target;
+      if (input.value === '') { input.style.backgroundColor = ''; return; } 
+      if (!/^\d+$/.test(input.value)) { showNumericValidationError(); input.value = ''; }
+    }
+    function validatePersonnelCell(event) { validateAndStyleCell(event.target); }
+    function validateAndStyleCell(inputElement) {
+      const name = inputElement.value.trim();
+      const row = inputElement.closest('tr');
+      const teamInput = row.cells[1].querySelector('input');
+      const currentTeam = teamInput ? teamInput.value.trim() : '';
+      if (name === '') { inputElement.style.color = ''; inputElement.style.fontWeight = ''; return; }
+      if (!currentTeam) { showMissingTeamError(); inputElement.value = ''; return; }
+      if (!validPersonnelMap.hasOwnProperty(name)) { inputElement.style.color = 'red'; inputElement.style.fontWeight = 'bold'; } 
+      else {
+        const correctTeam = validPersonnelMap[name];
+        if (correctTeam && correctTeam !== currentTeam) { inputElement.style.color = 'orange'; inputElement.style.fontWeight = 'bold'; } 
+        else { inputElement.style.color = ''; inputElement.style.fontWeight = ''; }
+      }
+    }
+  </script>
+</body>
+</html>
